@@ -4,42 +4,81 @@ import {
   BarChart, Bar
 } from 'recharts';
 import { LayoutDashboard, Activity, Box, Users } from 'lucide-react';
+import * as api from '../lib/api.js';
+import { socket } from '../lib/socket.js';
+
+const buildDashboardData = (chain) => {
+  const chartData = chain.map((block) => ({
+    name: `Block ${block.index}`,
+    transactions: block.transactions.length,
+    time: new Date(block.timestamp).toLocaleTimeString(),
+    difficulty: block.difficulty
+  }));
+
+  const totalTxs = chain.reduce((acc, block) => acc + block.transactions.length, 0);
+
+  return {
+    chartData,
+    stats: {
+      blocks: chain.length,
+      txs: totalTxs,
+      tps: chain.length > 0 ? (totalTxs / (chain.length * 10)).toFixed(2) : '0.00'
+    }
+  };
+};
 
 const Dashboard = () => {
+  const [chain, setChain] = useState([]);
   const [chainData, setChainData] = useState([]);
   const [stats, setStats] = useState({ blocks: 0, txs: 0, tps: 0 });
+
+  const applyChain = (nextChain) => {
+    const { chartData, stats: nextStats } = buildDashboardData(nextChain);
+    setChainData(chartData);
+    setStats(nextStats);
+  };
 
   useEffect(() => {
     const fetchChain = async () => {
       try {
-        const res = await fetch('http://localhost:5000/api/chain');
-        const data = await res.json();
-        
-        // Process data for charts
-        const chartData = data.chain.map(block => ({
-          name: `Block ${block.index}`,
-          transactions: block.transactions.length,
-          time: new Date(block.timestamp).toLocaleTimeString(),
-          difficulty: block.difficulty
-        }));
-
-        const totalTxs = data.chain.reduce((acc, block) => acc + block.transactions.length, 0);
-
-        setChainData(chartData);
-        setStats({
-          blocks: data.chain.length,
-          txs: totalTxs,
-          tps: (totalTxs / (data.chain.length * 10)).toFixed(2) // Fake TPS calc for demo
-        });
-
+        const data = await api.getChain();
+        setChain(data.chain);
+        applyChain(data.chain);
       } catch (error) {
         console.error("Error fetching chain data:", error);
       }
     };
 
     fetchChain();
-    const interval = setInterval(fetchChain, 5000);
-    return () => clearInterval(interval);
+
+    const handleBlockReceived = (block) => {
+      setChain((prev) => {
+        if (prev.some((existing) => existing.hash === block.hash)) return prev;
+        const next = [...prev, block];
+        applyChain(next);
+        return next;
+      });
+    };
+
+    const handleChainReplaced = (newChain) => {
+      setChain(newChain);
+      applyChain(newChain);
+    };
+
+    const handleTransactionReceived = () => {
+      // Mempool-only change; re-fetch chain to stay in sync if a block was mined elsewhere.
+      fetchChain();
+    };
+
+    socket.on('block:received', handleBlockReceived);
+    socket.on('chain:replaced', handleChainReplaced);
+    socket.on('transaction:received', handleTransactionReceived);
+
+    return () => {
+      socket.off('block:received', handleBlockReceived);
+      socket.off('chain:replaced', handleChainReplaced);
+      socket.off('transaction:received', handleTransactionReceived);
+    };
   }, []);
 
   return (

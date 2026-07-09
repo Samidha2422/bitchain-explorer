@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Blocks, Search, ChevronDown, ChevronUp } from 'lucide-react';
+import * as api from '../lib/api.js';
+import { socket } from '../lib/socket.js';
 
 const BlockchainExplorer = () => {
   const [chain, setChain] = useState([]);
@@ -10,8 +12,7 @@ const BlockchainExplorer = () => {
 
   const fetchChain = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/chain');
-      const data = await res.json();
+      const data = await api.getChain();
       setChain(data.chain);
     } catch (error) {
       console.error("Error fetching chain:", error);
@@ -21,9 +22,25 @@ const BlockchainExplorer = () => {
 
   useEffect(() => {
     fetchChain();
-    // In a real app, we'd use WebSockets or Firebase realtime listeners here
-    const interval = setInterval(fetchChain, 5000);
-    return () => clearInterval(interval);
+
+    const handleBlockReceived = (block) => {
+      setChain((prev) => {
+        if (prev.some((existing) => existing.hash === block.hash)) return prev;
+        return [...prev, block];
+      });
+    };
+
+    const handleChainReplaced = (newChain) => {
+      setChain(newChain);
+    };
+
+    socket.on('block:received', handleBlockReceived);
+    socket.on('chain:replaced', handleChainReplaced);
+
+    return () => {
+      socket.off('block:received', handleBlockReceived);
+      socket.off('chain:replaced', handleChainReplaced);
+    };
   }, []);
 
   const filteredChain = searchHash 

@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Pickaxe, Server, Cpu } from 'lucide-react';
+import * as api from '../lib/api.js';
+import { socket } from '../lib/socket.js';
+
+const txId = (tx) => JSON.stringify(tx);
 
 const MiningSimulator = () => {
   const [mempool, setMempool] = useState([]);
@@ -10,8 +14,7 @@ const MiningSimulator = () => {
 
   const fetchMempool = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/mempool');
-      const data = await res.json();
+      const data = await api.getMempool();
       setMempool(data);
     } catch (error) {
       console.error("Error fetching mempool:", error);
@@ -20,8 +23,27 @@ const MiningSimulator = () => {
 
   useEffect(() => {
     fetchMempool();
-    const interval = setInterval(fetchMempool, 3000);
-    return () => clearInterval(interval);
+
+    const handleTransactionReceived = (transaction) => {
+      setMempool((prev) => {
+        if (prev.some((existing) => txId(existing) === txId(transaction))) return prev;
+        return [...prev, transaction];
+      });
+    };
+
+    const handleBlockReceived = (block) => {
+      const includedIds = new Set(block.transactions.map((tx) => txId(tx)));
+      setMempool((prev) => prev.filter((tx) => !includedIds.has(txId(tx))));
+      setMiningResult(block);
+    };
+
+    socket.on('transaction:received', handleTransactionReceived);
+    socket.on('block:received', handleBlockReceived);
+
+    return () => {
+      socket.off('transaction:received', handleTransactionReceived);
+      socket.off('block:received', handleBlockReceived);
+    };
   }, []);
 
   useEffect(() => {
@@ -38,12 +60,7 @@ const MiningSimulator = () => {
     setIsMining(true);
     setMiningResult(null);
     try {
-      const res = await fetch('http://localhost:5000/api/mine', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rewardAddress: 'Miner1_Simulated_Address' })
-      });
-      const data = await res.json();
+      const data = await api.mineBlock('Miner1_Simulated_Address');
       
       // Simulate mining time for UI effect even if backend is fast
       setTimeout(() => {
