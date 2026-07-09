@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
 import * as d3 from 'd3';
+import { buildMerkleTree } from '../lib/api.js';
 
 const MerkleTreeVisualizer = () => {
   const [transactions, setTransactions] = useState(['Tx1', 'Tx2', 'Tx3', 'Tx4']);
@@ -13,12 +14,7 @@ const MerkleTreeVisualizer = () => {
   const buildTree = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5000/api/merkle/build', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transactions: transactions.map(t => ({ data: t })) })
-      });
-      const data = await res.json();
+      const data = await buildMerkleTree(transactions.map(t => ({ data: t })));
       
       // Transform backend tree array into hierarchical format for D3
       if (data.tree && data.tree.length > 0) {
