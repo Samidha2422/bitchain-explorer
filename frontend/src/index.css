@@ -37,6 +37,76 @@ body {
   border-radius: 16px;
 }
 
+/* Wallet page — mobile tap targets & stacking */
+.wallet-page {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  width: 100%;
+}
+
+.wallet-empty-card {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  isolation: isolate;
+}
+
+.wallet-generate-btn {
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  min-height: 48px;
+  min-width: 200px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wallet-generate-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.wallet-action-btn {
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  min-height: 48px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wallet-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  body {
+    display: block;
+    place-items: unset;
+  }
+
+  .wallet-page {
+    padding-bottom: 2rem;
+  }
+
+  .wallet-empty-card {
+    padding: 2rem 1.25rem;
+  }
+
+  .wallet-generate-btn {
+    width: 100%;
+    max-width: 20rem;
+  }
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

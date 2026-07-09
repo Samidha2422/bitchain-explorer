@@ -28,7 +28,7 @@ const CopyField = ({ label, value, sensitive = false }) => {
         <button
           type="button"
           onClick={handleCopy}
-          className="ml-auto shrink-0 text-gray-400 hover:text-white transition-colors"
+          className="ml-auto shrink-0 text-gray-400 hover:text-white transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
           title={`Copy ${label}`}
         >
           {copied ? <CheckCircle className="w-5 h-5 text-neonGreen" /> : <Copy className="w-5 h-5" />}
@@ -46,6 +46,7 @@ const Wallet = () => {
   const [amount, setAmount] = useState('0.0001');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const [txJson, setTxJson] = useState('');
   const [decryptPrivateKey, setDecryptPrivateKey] = useState('');
@@ -53,6 +54,11 @@ const Wallet = () => {
   const [decryptError, setDecryptError] = useState(null);
 
   const createWallet = async () => {
+    if (isGenerating) return;
+
+    setIsGenerating(true);
+    setStatus(null);
+
     try {
       const data = await api.generateWallet();
       setWallet(data);
@@ -61,8 +67,11 @@ const Wallet = () => {
       setStatus({ type: 'success', msg: 'Wallet generated with real secp256k1 keypair.' });
     } catch (error) {
       setStatus({ type: 'error', msg: error.message || 'Failed to generate wallet.' });
+    } finally {
+      setIsGenerating(false);
     }
-    setTimeout(() => setStatus(null), 4000);
+
+    setTimeout(() => setStatus(null), 5000);
   };
 
   const sendTransaction = async (e) => {
@@ -169,32 +178,45 @@ const Wallet = () => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
+    <div className="wallet-page max-w-5xl mx-auto space-y-8 relative z-10">
       <div className="text-center">
-        <h2 className="text-4xl font-bold text-neonBlue flex items-center justify-center gap-3 mb-4">
+        <h2 className="text-3xl sm:text-4xl font-bold text-neonBlue flex items-center justify-center gap-3 mb-4">
           <WalletIcon className="w-10 h-10" /> Web3 Wallet
         </h2>
-        <p className="text-gray-400">
+        <p className="text-gray-400 px-2">
           Real secp256k1 keypairs with optional ECDH + AES-GCM encrypted messages.
         </p>
       </div>
 
       {!wallet ? (
-        <div className="glass-card p-12 flex flex-col items-center justify-center text-center space-y-6">
-          <WalletIcon className="w-24 h-24 text-gray-600 mb-4" />
+        <div className="wallet-empty-card glass-card p-6 sm:p-12 flex flex-col items-center justify-center text-center space-y-6">
+          <WalletIcon className="w-24 h-24 text-gray-600 mb-4 pointer-events-none" aria-hidden="true" />
           <h3 className="text-2xl text-white font-bold">No Wallet Found</h3>
-          <p className="text-gray-400 max-w-lg">
+          <p className="text-gray-400 max-w-lg px-2">
             Generate a local keypair to send transactions and encrypted messages.
             Private keys stay in your browser — this is an educational simulator, not real custody.
           </p>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+
+          {status && (
+            <div
+              role="alert"
+              className={`w-full max-w-lg p-3 rounded text-sm font-bold ${
+                status.type === 'success' ? 'bg-neonGreen/20 text-neonGreen' : 'bg-red-500/20 text-red-400'
+              }`}
+            >
+              {status.msg}
+            </div>
+          )}
+
+          <button
+            type="button"
             onClick={createWallet}
-            className="px-8 py-4 bg-neonBlue text-black font-bold rounded-full shadow-[0_0_15px_rgba(0,212,255,0.4)]"
+            disabled={isGenerating}
+            className="wallet-generate-btn px-8 py-4 bg-neonBlue text-black font-bold rounded-full shadow-[0_0_15px_rgba(0,212,255,0.4)] active:scale-95 transition-transform"
+            aria-label="Generate wallet"
           >
-            Generate Wallet
-          </motion.button>
+            {isGenerating ? 'Generating...' : 'Generate Wallet'}
+          </button>
         </div>
       ) : (
         <div className="space-y-8">
@@ -202,11 +224,11 @@ const Wallet = () => {
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="glass-card p-8 bg-gradient-to-br from-white/5 to-neonBlue/10 space-y-6"
+              className="glass-card p-6 sm:p-8 bg-gradient-to-br from-white/5 to-neonBlue/10 space-y-6 relative z-10"
             >
               <div>
                 <h3 className="text-gray-400 mb-2 uppercase tracking-wider text-sm font-bold">Your Balance</h3>
-                <div className="text-5xl font-black text-white">
+                <div className="text-4xl sm:text-5xl font-black text-white">
                   {balance.toFixed(4)} <span className="text-neonBlue text-2xl">BTC</span>
                 </div>
               </div>
@@ -219,7 +241,7 @@ const Wallet = () => {
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="glass-card p-8"
+              className="glass-card p-6 sm:p-8 relative z-10"
             >
               <h3 className="text-2xl font-bold mb-6 flex items-center gap-2">
                 <Send className="w-6 h-6" /> Send Transaction
@@ -232,7 +254,7 @@ const Wallet = () => {
                     type="text"
                     value={recipientAddress}
                     onChange={(e) => setRecipientAddress(e.target.value)}
-                    className="w-full bg-black/50 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-neonBlue font-mono"
+                    className="w-full bg-black/50 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-neonBlue font-mono text-base"
                     placeholder="1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"
                   />
                 </div>
@@ -258,7 +280,7 @@ const Wallet = () => {
                     min="0.0001"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="w-full bg-black/50 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-neonBlue font-mono"
+                    className="w-full bg-black/50 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-neonBlue font-mono text-base"
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     Even message-only sends need a small positive amount (e.g. 0.0001 BTC) because
@@ -274,25 +296,28 @@ const Wallet = () => {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     rows={3}
-                    className="w-full bg-black/50 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-neonBlue"
+                    className="w-full bg-black/50 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-neonBlue text-base"
                     placeholder="Leave empty for a plain transfer..."
                   />
                 </div>
 
                 {status && (
-                  <div className={`p-3 rounded text-sm font-bold ${status.type === 'success' ? 'bg-neonGreen/20 text-neonGreen' : 'bg-red-500/20 text-red-400'}`}>
+                  <div
+                    role="alert"
+                    className={`p-3 rounded text-sm font-bold ${
+                      status.type === 'success' ? 'bg-neonGreen/20 text-neonGreen' : 'bg-red-500/20 text-red-400'
+                    }`}
+                  >
                     {status.msg}
                   </div>
                 )}
 
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
+                <button
                   type="submit"
-                  className="w-full py-4 bg-neonBlue text-black font-bold rounded hover:bg-cyan-400 transition-colors"
+                  className="wallet-action-btn w-full py-4 bg-neonBlue text-black font-bold rounded hover:bg-cyan-400 active:scale-[0.98] transition-transform"
                 >
                   Send Transaction
-                </motion.button>
+                </button>
               </form>
             </motion.div>
           </div>
@@ -300,7 +325,7 @@ const Wallet = () => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="glass-card p-8"
+            className="glass-card p-6 sm:p-8 relative z-10"
           >
             <h3 className="text-2xl font-bold mb-4 flex items-center gap-2">
               <Unlock className="w-6 h-6" /> Decrypt Message
@@ -341,14 +366,14 @@ const Wallet = () => {
               )}
 
               {decryptError && (
-                <div className="p-4 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-sm">
+                <div role="alert" className="p-4 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-sm">
                   {decryptError}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="px-6 py-3 bg-neonOrange text-black font-bold rounded hover:bg-orange-400 transition-colors"
+                className="wallet-action-btn px-6 py-3 bg-neonOrange text-black font-bold rounded hover:bg-orange-400 active:scale-[0.98] transition-transform"
               >
                 Decrypt Message
               </button>
